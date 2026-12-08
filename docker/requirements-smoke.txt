@@ -2,3 +2,5 @@ pandas>=1.5,<2.3
 numpy>=1.23,<2.3
 pyyaml>=6.0
 pyarrow>=14.0,<19
+# Cloud Agent / brief charts (Agg backend)
+matplotlib>=3.7,<3.10

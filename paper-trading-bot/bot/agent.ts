@@ -20,4 +20,12 @@ export default defineAgent({
   local: {
     workspaceDir: paperRoot,
   },
+  // First tool call may `pip install -r docker/requirements-smoke.txt` into .venv.
+  hosting: {
+    egressDomains: [
+      "pypi.org",
+      "files.pythonhosted.org",
+      "pypi.python.org",
+    ],
+  },
 });
