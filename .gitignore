@@ -57,6 +57,7 @@ vendor/
 # Cloud seed packs (may contain ledger; keep out of git by default)
 cloud-seed.tar.gz
 cloud-seed*.tar.gz
+.cloud-smoke-ok
 
 # Agent SDK
 paper-trading-bot/node_modules/
