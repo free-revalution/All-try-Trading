@@ -1,0 +1,85 @@
+# Phase 3 RD-Agent image — prefer offline wheels when PyPI SSL fails inside Docker (common in CN).
+# Build:
+#   ./scripts/build_rdagent_image.sh
+# Prep wheels (host network usually works better than container):
+#   ./scripts/prefetch_rdagent_wheels.sh
+# RD-Agent does NOT replace daily-run. Nested docker.sock = root risk (local only).
+# If OrbStack VM dies with "using proxy: socks ...:7897", disable Clash system proxy first.
+ARG BASE_IMAGE=public.ecr.aws/docker/library/python:3.10-slim-bookworm
+FROM ${BASE_IMAGE}
+
+# Fallback online index if wheels/ is empty
+# Prefer HTTP Aliyun index to avoid container SSL EOF (common with local proxies).
+ARG PIP_INDEX_URL=http://mirrors.aliyun.com/pypi/simple/
+ARG PIP_TRUSTED_HOST=mirrors.aliyun.com
+
+ENV TZ=Asia/Shanghai \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=180 \
+    PIP_INDEX_URL=${PIP_INDEX_URL} \
+    PIP_TRUSTED_HOST=${PIP_TRUSTED_HOST} \
+    OPENAI_API_BASE=https://api.minimax.cn/v1 \
+    OPENAI_BASE_URL=https://api.minimax.cn/v1 \
+    CHAT_MODEL=MiniMax-M4 \
+    MINIMAX_BASE_URL=https://api.minimax.cn/v1 \
+    MINIMAX_CHAT_MODEL=MiniMax-M4 \
+    LITELLM_PROXY_API_BASE=https://api.siliconflow.cn/v1 \
+    EMBEDDING_MODEL=litellm_proxy/BAAI/bge-m3
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential git curl tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+WORKDIR /opt/rdagent
+
+# Host-prefetched wheels (gitignored). Empty dir is OK — online fallback below.
+COPY docker/wheels /opt/wheels
+
+# rdagent==1.0.0 requires litellm>=1.73 — do NOT pin litellm <1.70.
+RUN pip install -U "pip>=24.2" setuptools wheel \
+    && pip_extra="--trusted-host ${PIP_TRUSTED_HOST:-mirrors.aliyun.com}"; \
+       if ls /opt/wheels/*.whl >/dev/null 2>&1; then \
+         echo "Installing from /opt/wheels (offline-first)"; \
+         pip install --no-cache-dir $pip_extra \
+           --find-links=/opt/wheels \
+           "openai>=1.40,<2" \
+           "pyyaml>=6,<7" \
+           "pydantic>=2,<3" \
+           "pydantic-settings>=2,<3" \
+           "python-dotenv>=1,<2" \
+           "fire>=0.5,<1" \
+           "typer>=0.12,<1" \
+           "rich>=13,<14" \
+           "tqdm>=4,<5" \
+           "loguru>=0.7,<1" \
+           "filelock>=3,<4" \
+           "numpy>=1.23,<2.3" \
+           "pandas>=1.5,<2.3" \
+           "pyarrow>=14,<19" \
+           "scikit-learn>=1.3,<1.6" \
+           "matplotlib>=3.7,<3.10" \
+           "docker>=7,<8" \
+           "litellm>=1.73,<1.80" \
+           "rdagent==1.0.0"; \
+       else \
+         echo "No wheels; online install via ${PIP_INDEX_URL}"; \
+         pip install --no-cache-dir $pip_extra \
+           "openai>=1.40,<2" "pyyaml>=6,<7" "pydantic>=2,<3" "pydantic-settings>=2,<3" \
+           "python-dotenv>=1,<2" "fire>=0.5,<1" "typer>=0.12,<1" "rich>=13,<14" \
+           "tqdm>=4,<5" "loguru>=0.7,<1" "filelock>=3,<4" \
+           "numpy>=1.23,<2.3" "pandas>=1.5,<2.3" "pyarrow>=14,<19" \
+           "scikit-learn>=1.3,<1.6" "matplotlib>=3.7,<3.10" "docker>=7,<8"; \
+         pip install --no-cache-dir $pip_extra "litellm>=1.73,<1.80"; \
+         pip install --no-cache-dir $pip_extra "rdagent==1.0.0"; \
+       fi \
+    && python -c "import rdagent; print('rdagent', getattr(rdagent, '__version__', 'ok'))" \
+    && (command -v rdagent >/dev/null && rdagent --help >/dev/null || python -c "import rdagent") \
+    && rm -rf /opt/wheels
+
+COPY docker/rdagent.env.example /opt/rdagent/.env.example
+COPY configs/rdagent /opt/rdagent/configs
+
+CMD ["bash", "-lc", "echo 'export MINIMAX_API_KEY then: rdagent fin_factor'; sleep infinity"]

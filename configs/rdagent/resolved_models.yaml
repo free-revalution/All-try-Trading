@@ -1,0 +1,29 @@
+# Working LLM/embedding strings for RD-Agent / LiteLLM.
+# Update ONLY after a successful container smoke (do not invent prefixes).
+# Checked: 2026-12-08 — pending live MiniMax key verification (Q1).
+
+chat:
+  provider: minimax
+  # Candidate values to try in order:
+  candidates:
+    - MiniMax-M4
+    - openai/MiniMax-M4
+  # Verified 2026-12-08 via `python -m app.main minimax-smoke` → "pong"
+  resolved: MiniMax-M4
+  base_url: https://api.minimax.cn/v1
+  intl_base_url: https://api.minimax.io/v1
+
+embedding:
+  provider: siliconflow_via_litellm_proxy
+  model: litellm_proxy/BAAI/bge-m3
+  base_url: https://api.siliconflow.cn/v1
+  note: MiniMax Chat ≠ embeddings; keep separate unless MiniMax embeddings confirmed (Q2).
+
+cost_notes:
+  # CN pricing overview: https://platform.minimax.cn/docs/pricing/overview
+  # Rate limits: https://platform.minimax.cn/docs/guides/rate-limits
+  free_rpm: 20
+  free_tpm: 1000000
+  paid_rpm: 200
+  paid_tpm: 10000000
+  advice: Prefer MiniMax-M3.1-Flash for cheap loops; cap fin_quant rounds; set budget alarms.

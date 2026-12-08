@@ -1,0 +1,2 @@
+# Asia/Shanghai — Phase 2 daily paper loop after close
+30 18 * * 1-5 root cd /app && /app/docker/entrypoint.sh once >> /var/log/paper-trading.log 2>&1

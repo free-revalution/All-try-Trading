@@ -1,0 +1,45 @@
+# Board limit rules — reviewed 2026-12-07
+# Note: main-board ST limit became 10% from 2026-07-06 (no longer 5%).
+# Authoritative texts: SSE / SZSE / BSE trading rules.
+
+eps: 0.000001
+
+boards:
+  main:
+    limit_pct: 0.10
+    limit_pct_st: 0.10
+    lot_size: 100
+    min_shares: 100
+    qty_increment: 100
+  chinext:
+    limit_pct: 0.20
+    limit_pct_st: 0.20
+    lot_size: 100
+    min_shares: 100
+    qty_increment: 100
+  star:
+    # Phase 2.1: enable star/bse in universe; filtered out by default in v1
+    limit_pct: 0.20
+    limit_pct_st: 0.20
+    lot_size: 1
+    min_shares: 200
+    qty_increment: 1
+  bse:
+    limit_pct: 0.30
+    limit_pct_st: 0.30
+    lot_size: 1
+    min_shares: 100
+    qty_increment: 1
+  etf:
+    limit_pct: 0.10
+    limit_pct_st: 0.10
+    lot_size: 100
+    min_shares: 100
+    qty_increment: 100
+
+no_limit_first_n_sessions: 5
+
+v1_enabled_boards:
+  - main
+  - chinext
+  - etf

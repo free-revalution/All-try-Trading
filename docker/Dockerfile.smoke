@@ -1,0 +1,30 @@
+# Lightweight smoke image: PaperBroker daily-run --smoke (no pyqlib/mlflow).
+# Use when full runner image cannot reach PyPI for pyqlib.
+ARG BASE_IMAGE=public.ecr.aws/docker/library/python:3.10-slim-bookworm
+FROM ${BASE_IMAGE}
+
+ENV TZ=Asia/Shanghai \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120
+
+WORKDIR /app
+COPY src ./src
+COPY configs ./configs
+COPY tests/fixtures ./tests/fixtures
+COPY docker/entrypoint.sh /app/docker/entrypoint.sh
+COPY docker/requirements-smoke.txt /app/requirements-smoke.txt
+
+# Prefer host network at build time if SSL to mirrors fails in bridge mode:
+#   docker build --network=host -f docker/Dockerfile.smoke -t a-share-paper-trading:smoke .
+RUN pip install --no-cache-dir -r /app/requirements-smoke.txt \
+    && useradd -m -u 1000 appuser \
+    && chmod +x /app/docker/entrypoint.sh \
+    && mkdir -p /data /artifacts \
+    && chown -R appuser:appuser /app /data /artifacts
+
+USER appuser
+ENTRYPOINT ["/app/docker/entrypoint.sh"]
+CMD ["once"]

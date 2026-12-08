@@ -1,0 +1,51 @@
+services:
+  runner:
+    build:
+      context: ..
+      # Default to smoke image (PaperBroker daily-run). Full pyqlib image:
+      #   DOCKERFILE=docker/Dockerfile docker compose build runner
+      dockerfile: ${DOCKERFILE:-docker/Dockerfile.smoke}
+    image: a-share-paper-trading:local
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      - QLIB_PROVIDER_URI=/data/qlib/cn_data
+      - LEDGER_DB=/data/ledger/paper.sqlite3
+      - INIT_CASH=1000000
+      - LIVE_TRADING=false
+      - APP_TZ=Asia/Shanghai
+    volumes:
+      - ../data:/data
+      - ../artifacts:/artifacts
+      - ../configs:/app/configs:ro
+    working_dir: /app
+    command: ["/app/docker/entrypoint.sh", "once"]
+
+  # Phase 3 optional — does NOT replace daily runner
+  rdagent:
+    profiles: ["rdagent"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.rdagent
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-http://mirrors.aliyun.com/pypi/simple/}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-mirrors.aliyun.com}
+      network: host
+    image: a-share-paper-trading-rdagent:local
+    env_file:
+      - path: ../docker/rdagent.env
+        required: false
+      - path: ../.env
+        required: false
+    environment:
+      - OPENAI_API_BASE=https://api.minimax.cn/v1
+      - OPENAI_BASE_URL=https://api.minimax.cn/v1
+      - CHAT_MODEL=MiniMax-M4
+      - MINIMAX_BASE_URL=https://api.minimax.cn/v1
+    volumes:
+      - ../data:/data
+      - ../configs/rdagent:/opt/rdagent/configs:ro
+      # Uncomment ONLY on a personal machine if you accept docker.sock = root risk:
+      # - /var/run/docker.sock:/var/run/docker.sock
+    working_dir: /opt/rdagent

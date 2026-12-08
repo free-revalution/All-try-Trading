@@ -1,0 +1,39 @@
+app:
+  name: a-share-paper-trading
+  timezone: Asia/Shanghai
+  live_trading: false
+
+paths:
+  # Local Phase 1 defaults (Docker compose remaps to /data, /artifacts)
+  qlib_provider_uri: data/qlib/cn_data
+  meta_dir: data/meta
+  ledger_db: data/ledger/paper.sqlite3
+  artifacts_dir: artifacts
+  models_dir: data/models
+
+paper:
+  init_cash: 1000000.0
+  account_id: default
+  deal_price: close          # close | open | vwap（v1 仅实现 close）
+  allow_short: false
+  allow_margin: false
+
+universe:
+  market: csi300             # csi300 | csi500 | custom
+  include_etf: true
+  etf_whitelist: []
+  benchmark: SH000300
+
+schedule:
+  run_time_local: "18:30"
+  skip_non_trading_day: true
+
+research:
+  workflow_config: configs/qlib/workflow_lightgbm_alpha158.yaml
+  run_mode: infer            # infer | retrain_weekly
+  retrain_weekday: 6
+
+data_source:
+  primary: community_pack    # community_pack | tushare | baostock
+  # Reviewed 2026-12-07: chenditc/investment_data is Apache-2.0
+  community_pack_url: https://github.com/chenditc/investment_data/releases/latest/download/qlib_bin.tar.gz

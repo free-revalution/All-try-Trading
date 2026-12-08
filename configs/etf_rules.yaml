@@ -1,0 +1,12 @@
+# ETF secondary-market turnover rules — reviewed 2026-12-07
+# Source: SSE ETF Q&A https://www.sse.com.cn/assortment/fund/etf/question/
+# Unknown subtypes default to T+1 (conservative).
+# v1: secondary-market only; primary create/redeem / IOPV arb are out of scope.
+
+turnover:
+  equity: T+1
+  bond: T+0
+  gold: T+0
+  cross_border: T+0
+  money: T+0
+  other: T+1

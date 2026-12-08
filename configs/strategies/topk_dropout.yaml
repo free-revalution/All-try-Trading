@@ -1,0 +1,7 @@
+# Top-K dropout strategy — aligned with Qlib / RD-Agent defaults
+strategy:
+  class: TopkDropout
+  topk: 50
+  n_drop: 5
+  drop_mode: score_tail   # score_tail | random (random requires fixed seed)
+  seed: 42

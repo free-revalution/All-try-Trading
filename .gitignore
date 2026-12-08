@@ -1,0 +1,49 @@
+# Secrets & local env
+.env
+.env.local
+docker/rdagent.env
+docker/wheels/
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.venv_extra/
+_deps/
+_wheels/
+vendor/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+mlruns/
+.catboost_info/
+.deps/
+
+# Qlib / data / artifacts (large or generated)
+data/qlib/
+data/meta/
+data/models/
+data/ledger/
+data/rdagent/
+artifacts/
+*.sqlite3
+*.db
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Docker
+docker/.cache/
+vendor/
+.venv_extra/

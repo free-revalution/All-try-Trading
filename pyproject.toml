@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "a-share-paper-trading"
+version = "0.1.0"
+description = "A-share / ETF paper trading sandbox powered by Qlib (research only, not live trading)"
+readme = "README.md"
+# Docker / RD-Agent prefer 3.10–3.11; local Phase 1 also allows 3.12.
+requires-python = ">=3.10,<3.13"
+license = "MIT"
+authors = [{ name = "Richard Jiang" }]
+dependencies = [
+  "pyqlib>=0.9.6,<0.10",
+  # Pin below to avoid pip backtracking across mlflow 3.x / pandas 3.x
+  "pandas>=1.5,<2.3",
+  "numpy>=1.23,<2.3",
+  "pyyaml>=6.0",
+  "pyarrow>=14.0,<19",
+  "lightgbm>=3.3,<5",
+  "mlflow>=2.10,<3",
+  "fire>=0.5",
+  "ruamel.yaml>=0.17,<0.19",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=7.4",
+  "pytest-cov>=4.1",
+]
+llm = [
+  "openai>=1.40",
+]
+rdagent = [
+  "openai>=1.40",
+  # Install RD-Agent in the dedicated Docker image; optional local experiment only.
+  # "rdagent",
+]
+alphalens = [
+  "alphalens-reloaded>=0.4.3,<0.6",
+  "matplotlib>=3.7,<3.10",
+  "seaborn>=0.13,<0.14",
+  "statsmodels>=0.14,<0.15",
+]
+
+[project.scripts]
+aspaper = "app.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "_deps"]
