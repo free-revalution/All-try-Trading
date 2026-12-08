@@ -12,6 +12,7 @@ services:
     environment:
       - QLIB_PROVIDER_URI=/data/qlib/cn_data
       - LEDGER_DB=/data/ledger/paper.sqlite3
+      - ARTIFACTS_DIR=/artifacts
       - INIT_CASH=1000000
       - LIVE_TRADING=false
       - APP_TZ=Asia/Shanghai

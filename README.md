@@ -115,6 +115,10 @@ LiteLLM 对 `MiniMax-M4` 是否需要 `openai/` 前缀属开放问题（Q1）：
 docker compose -f docker/docker-compose.yml --profile rdagent run --rm rdagent bash -lc 'rdagent --help'
 ```
 
+### 手机 Grok Bot + 云端（Cloud Agent）
+
+纸面交易在云端检出运行；手机官方 Grok Bot App 对话。工程见 `paper-trading-bot/`，本机账本打包：`./scripts/sync_to_cloud_seed.sh`。步骤见 `使用说明书.md` §8.1。
+
 ### Phase 4 — alphalens-reloaded（可选补充分析）
 
 Qlib SigAna/PortAna 仍是主路径；alphalens 只补 IC / 分位数收益报告。

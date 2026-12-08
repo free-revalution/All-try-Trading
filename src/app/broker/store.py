@@ -212,3 +212,58 @@ class LedgerStore:
             (account_id, trade_date),
         ).fetchone()
         return row is not None
+
+    def get_account(self, account_id: str) -> dict[str, Any] | None:
+        row = self._conn.execute(
+            "SELECT account_id, init_cash, created_at FROM accounts WHERE account_id=?",
+            (account_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def cash_history(self, account_id: str, limit: int | None = None) -> list[dict[str, Any]]:
+        sql = """
+            SELECT trade_date, cash_available, nav FROM cash_ledger
+            WHERE account_id=? ORDER BY trade_date ASC
+        """
+        rows = self._conn.execute(sql, (account_id,)).fetchall()
+        out = [dict(r) for r in rows]
+        if limit is not None and limit > 0:
+            out = out[-limit:]
+        return out
+
+    def positions_for_date(self, account_id: str, trade_date: str) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            """
+            SELECT instrument, qty_total, qty_sellable, avg_cost, mtm_price
+            FROM positions
+            WHERE account_id=? AND trade_date=?
+            ORDER BY qty_total DESC
+            """,
+            (account_id, trade_date),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def recent_fills(self, limit: int = 20) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            """
+            SELECT o.trade_date, o.instrument, o.side, o.qty AS order_qty, o.status,
+                   f.price, f.qty AS fill_qty, f.commission, f.stamp_duty, f.transfer_fee
+            FROM fills f
+            JOIN orders o ON o.id = f.order_id
+            ORDER BY f.id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def clear_account(self, account_id: str) -> None:
+        """Remove all ledger rows for one account (keeps DB file)."""
+        self._conn.execute("DELETE FROM pending_unlock WHERE account_id=?", (account_id,))
+        self._conn.execute("DELETE FROM positions WHERE account_id=?", (account_id,))
+        self._conn.execute("DELETE FROM cash_ledger WHERE account_id=?", (account_id,))
+        self._conn.execute("DELETE FROM accounts WHERE account_id=?", (account_id,))
+        # orders/fills are not account-scoped in schema; wipe all for a clean paper reset
+        self._conn.execute("DELETE FROM fills")
+        self._conn.execute("DELETE FROM orders")
+        self._conn.commit()

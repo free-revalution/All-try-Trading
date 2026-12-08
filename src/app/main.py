@@ -132,6 +132,48 @@ def cmd_alphalens_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_snapshot(args: argparse.Namespace) -> int:
+    from app.jobs.snapshot import print_snapshot
+
+    return print_snapshot(fill_limit=args.fills)
+
+
+def cmd_reset_ledger(args: argparse.Namespace) -> int:
+    import json
+
+    from app.jobs.snapshot import reset_ledger
+
+    try:
+        info = reset_ledger(yes=args.yes, account_only=args.account_only)
+    except ValueError as exc:
+        print(exc)
+        return 2
+    print(json.dumps(info, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_set_init_cash(args: argparse.Namespace) -> int:
+    import json
+
+    from app.jobs.snapshot import set_init_cash
+
+    info = set_init_cash(float(args.amount))
+    print(json.dumps(info, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_render_brief(args: argparse.Namespace) -> int:
+    import json
+    from pathlib import Path
+
+    from app.report.visual_brief import render_visual_brief
+
+    out = Path(args.out) if args.out else None
+    summary = render_visual_brief(out_dir=out)
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="aspaper", description="A-share paper trading CLI")
     sub = p.add_subparsers(dest="command", required=True)
@@ -179,6 +221,27 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--periods", type=str, default="1,5,10", help="comma-separated forward days")
     a.add_argument("--max-assets", type=int, default=80)
     a.set_defaults(func=cmd_alphalens_report)
+
+    sn = sub.add_parser("snapshot", help="JSON snapshot: cash/nav/positions/fills/report")
+    sn.add_argument("--fills", type=int, default=20, help="recent fills limit")
+    sn.set_defaults(func=cmd_snapshot)
+
+    rl = sub.add_parser("reset-ledger", help="delete paper ledger (requires --yes)")
+    rl.add_argument("--yes", action="store_true", help="confirm destructive reset")
+    rl.add_argument(
+        "--account-only",
+        action="store_true",
+        help="clear current account rows instead of deleting the sqlite file",
+    )
+    rl.set_defaults(func=cmd_reset_ledger)
+
+    sc = sub.add_parser("set-init-cash", help="write INIT_CASH into .env (does not reset ledger)")
+    sc.add_argument("amount", type=float, help="new init cash > 0")
+    sc.set_defaults(func=cmd_set_init_cash)
+
+    rb = sub.add_parser("render-brief", help="NAV/position PNG + markdown brief under artifacts/briefs")
+    rb.add_argument("--out", type=str, default=None, help="output directory")
+    rb.set_defaults(func=cmd_render_brief)
 
     return p
 

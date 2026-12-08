@@ -47,3 +47,12 @@ artifacts/
 docker/.cache/
 vendor/
 .venv_extra/
+
+# Cloud seed packs (may contain ledger; keep out of git by default)
+cloud-seed.tar.gz
+cloud-seed*.tar.gz
+
+# Agent SDK
+paper-trading-bot/node_modules/
+paper-trading-bot/.agent-serve/
+paper-trading-bot/memory/

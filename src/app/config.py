@@ -45,6 +45,7 @@ _ENV_MAP: dict[str, str] = {
     "INIT_CASH": "paper.init_cash",
     "QLIB_PROVIDER_URI": "paths.qlib_provider_uri",
     "LEDGER_DB": "paths.ledger_db",
+    "ARTIFACTS_DIR": "paths.artifacts_dir",
     "LIVE_TRADING": "app.live_trading",
     "DATA_SOURCE_PRIMARY": "data_source.primary",
 }
