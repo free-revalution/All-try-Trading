@@ -1,10 +1,10 @@
-# PaperTrading Bot (Grok Bot + Cloud Agent)
+# PaperTrading Bot (optional Agent SDK wrapper)
 
-Agent SDK project for the A-share paper trading sandbox.
+Primary runtime is the **Grok Bot shared cloud computer** (see repo `scripts/setup_on_grok_bot_computer.sh` and `使用说明书.md` §8). This folder is an optional Cursor Deployed Agent wrapper; do not treat it as the phone path.
 
-- Phone: Grok Bot custom MCP at the deployment alias `/v1/mcp` (header `X-Agent-Alias-Token`). The alias currently answers 404, so the connector cannot be saved yet. MCP and direct tool calls are read-only.
-- Runtime: **Cloud Agent** checkout of this git repo (ledger lives in the cloud)
-- Writes (daily-run, set cash, reset) stay on HTTP sessions
+- Phone / desktop: talk to a Grok Bot that has the repo on its cloud computer; ask for `snapshot` / `status`.
+- Deployed Agent alias `/v1/mcp` has been 404; prefer stopping that deployment once the cloud computer is ready.
+- Writes (daily-run, set cash, reset) need an explicit user confirmation.
 
 ## Tools
 
