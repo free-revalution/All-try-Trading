@@ -1,6 +1,7 @@
-import { prompt } from "@grok/agent-sdk";
+import { prompt, type ToolContext } from "@grok/agent-sdk";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
+import { readOnlyChannelBlock } from "../lib/phone_access";
 import { runPaperCli } from "../lib/run_paper_cli";
 
 export default defineTool({
@@ -13,7 +14,9 @@ export default defineTool({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     smoke: z.boolean().optional(),
   }),
-  async execute({ date, smoke }) {
+  async execute({ date, smoke }, ctx: ToolContext) {
+    const blocked = readOnlyChannelBlock(ctx);
+    if (blocked) return blocked;
     const args = ["daily-run"];
     if (date) args.push("--date", date);
     if (smoke) args.push("--smoke");

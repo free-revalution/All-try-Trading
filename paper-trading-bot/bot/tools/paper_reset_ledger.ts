@@ -1,6 +1,7 @@
-import { prompt } from "@grok/agent-sdk";
+import { prompt, type ToolContext } from "@grok/agent-sdk";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
+import { readOnlyChannelBlock } from "../lib/phone_access";
 import { parseJsonStdout, runPaperCli } from "../lib/run_paper_cli";
 
 export default defineTool({
@@ -13,7 +14,9 @@ export default defineTool({
     confirmed: z.boolean(),
     accountOnly: z.boolean().optional(),
   }),
-  async execute({ confirmed, accountOnly }) {
+  async execute({ confirmed, accountOnly }, ctx: ToolContext) {
+    const blocked = readOnlyChannelBlock(ctx);
+    if (blocked) return blocked;
     if (!confirmed) {
       return {
         ok: false,

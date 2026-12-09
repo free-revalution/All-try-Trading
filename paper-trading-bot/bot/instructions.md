@@ -14,10 +14,10 @@
 | --- | --- |
 | 状态 / 就绪了吗 | `paper_status` |
 | 看资金持仓成交 / 日报 | `paper_snapshot` |
-| 跑一天纸面交易 | `paper_daily_run`（可 `smoke=true` 冒烟） |
+| 跑一天纸面交易 | `paper_daily_run`（可 `smoke=true`）。手机 MCP 连接会被拒绝 |
 | 出净值/持仓图 | `paper_render_brief` |
-| 改本金 | `paper_set_init_cash`，并提醒需再重置账本 |
-| 重置账本 | `paper_reset_ledger`，**仅当用户明确说「确认重置」** |
+| 改本金 | `paper_set_init_cash`。仅 HTTP 会话；手机连接会被拒绝 |
+| 重置账本 | `paper_reset_ledger`，仅当用户明确说「确认重置」，且不是手机连接 |
 
 ## 回复格式
 

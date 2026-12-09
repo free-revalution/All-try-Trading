@@ -1,6 +1,7 @@
-import { prompt } from "@grok/agent-sdk";
+import { prompt, type ToolContext } from "@grok/agent-sdk";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
+import { readOnlyChannelBlock } from "../lib/phone_access";
 import { parseJsonStdout, runPaperCli } from "../lib/run_paper_cli";
 
 export default defineTool({
@@ -12,7 +13,9 @@ export default defineTool({
   inputSchema: z.object({
     amount: z.number().positive(),
   }),
-  async execute({ amount }) {
+  async execute({ amount }, ctx: ToolContext) {
+    const blocked = readOnlyChannelBlock(ctx);
+    if (blocked) return blocked;
     const r = await runPaperCli(["set-init-cash", String(amount)], { timeoutMs: 30_000 });
     if (!r.ok) {
       return { ok: false, error: r.stderr || r.stdout, code: r.code };

@@ -2,9 +2,9 @@
 
 Agent SDK project for the A-share paper trading sandbox.
 
-- Phone: official **Grok Bot** app talks to the deployed agent  
-- Runtime: **Cloud Agent** checkout of this git repo (ledger lives in the cloud)  
-- Local Docker Bridge relay was removed
+- Phone: Grok Bot custom MCP at the deployment alias `/v1/mcp` (header `X-Agent-Alias-Token`). The alias currently answers 404, so the connector cannot be saved yet. MCP and direct tool calls are read-only.
+- Runtime: **Cloud Agent** checkout of this git repo (ledger lives in the cloud)
+- Writes (daily-run, set cash, reset) stay on HTTP sessions
 
 ## Tools
 
