@@ -210,11 +210,18 @@ def run_daily(
         ).fetchall()
         held = [r["instrument"] for r in rows if int(r["qty_total"]) > 0]
         overlap = [h for h in held if h in quotes]
-        # Avoid carrying fixture/smoke books into a disjoint Qlib session
+        # A later session whose quotes share no names with the open book must
+        # not start from init_cash and write a newer cash row: latest_cash()
+        # orders by trade_date, so that empty day hides the real portfolio
+        # while old fills still show up in snapshots.
         if held and not overlap:
-            print(
-                f"ledger restore skipped: held {held} have no quotes on {trade_date} "
-                f"(last ledger day {latest['trade_date']}); starting from init_cash"
+            store.close()
+            raise RuntimeError(
+                "ledger continuity refused: open positions "
+                f"{held[:8]}{'...' if len(held) > 8 else ''} from {latest['trade_date']} "
+                f"have no quotes on {trade_date} ({quote_src}). "
+                "Refusing to open a fresh book on this date. "
+                "Pass a date in the same universe, or reset-ledger --yes first."
             )
         else:
             broker.cash_available = float(latest["cash_available"])

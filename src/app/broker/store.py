@@ -243,18 +243,34 @@ class LedgerStore:
         ).fetchall()
         return [dict(r) for r in rows]
 
-    def recent_fills(self, limit: int = 20) -> list[dict[str, Any]]:
-        rows = self._conn.execute(
-            """
-            SELECT o.trade_date, o.instrument, o.side, o.qty AS order_qty, o.status,
-                   f.price, f.qty AS fill_qty, f.commission, f.stamp_duty, f.transfer_fee
-            FROM fills f
-            JOIN orders o ON o.id = f.order_id
-            ORDER BY f.id DESC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
+    def recent_fills(
+        self, limit: int = 20, *, trade_date: str | None = None
+    ) -> list[dict[str, Any]]:
+        if trade_date:
+            rows = self._conn.execute(
+                """
+                SELECT o.trade_date, o.instrument, o.side, o.qty AS order_qty, o.status,
+                       f.price, f.qty AS fill_qty, f.commission, f.stamp_duty, f.transfer_fee
+                FROM fills f
+                JOIN orders o ON o.id = f.order_id
+                WHERE o.trade_date=?
+                ORDER BY f.id DESC
+                LIMIT ?
+                """,
+                (trade_date, limit),
+            ).fetchall()
+        else:
+            rows = self._conn.execute(
+                """
+                SELECT o.trade_date, o.instrument, o.side, o.qty AS order_qty, o.status,
+                       f.price, f.qty AS fill_qty, f.commission, f.stamp_duty, f.transfer_fee
+                FROM fills f
+                JOIN orders o ON o.id = f.order_id
+                ORDER BY f.id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
         return [dict(r) for r in rows]
 
     def clear_account(self, account_id: str) -> None:

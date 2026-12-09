@@ -57,7 +57,11 @@ def collect_snapshot(*, fill_limit: int = 20) -> dict[str, Any]:
             out["cash"] = float(latest["cash_available"])
             out["nav"] = float(latest["nav"])
             out["positions"] = store.positions_for_date(account_id, latest["trade_date"])
-        out["recent_fills"] = store.recent_fills(limit=fill_limit)
+            out["recent_fills"] = store.recent_fills(
+                limit=fill_limit, trade_date=latest["trade_date"]
+            )
+        else:
+            out["recent_fills"] = store.recent_fills(limit=fill_limit)
     finally:
         store.close()
 
