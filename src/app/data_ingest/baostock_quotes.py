@@ -208,10 +208,15 @@ def fetch_hs300_instruments(
     if getattr(lg, "error_code", "0") not in {"0", 0, None}:
         raise RuntimeError(f"baostock login failed: {getattr(lg, 'error_msg', lg)}")
     try:
+        # baostock.query_hs300_stocks(date="") — parameter name is date, not day
         kwargs = {}
         if day:
-            kwargs["day"] = str(day)[:10]
-        rs = query(**kwargs) if kwargs else query()
+            kwargs["date"] = str(day)[:10]
+        try:
+            rs = query(**kwargs) if kwargs else query()
+        except TypeError:
+            # older stubs / mocks may not accept date=
+            rs = query()
         if getattr(rs, "error_code", "0") not in {"0", 0, None}:
             raise RuntimeError(f"baostock hs300 failed: {getattr(rs, 'error_msg', rs)}")
         codes: list[str] = []

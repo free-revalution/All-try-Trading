@@ -106,6 +106,36 @@ def test_open_book_syncs_before_reset(tmp_path: Path, monkeypatch):
     assert calls == ["sync", "reset", "day"]
 
 
+def test_open_book_skip_sync_uses_cache(tmp_path: Path, monkeypatch):
+    from app.jobs import paper_day as pd_mod
+
+    cache = tmp_path / "baostock"
+    save_cached_bars(_bars_two_days(), cache)
+    cfg = _cfg(tmp_path, cache)
+    calls: list[str] = []
+
+    def fake_sync(**kwargs):
+        calls.append("sync")
+        return {"ok": True, "latest_trade_date": "2024-06-04", "n_new_rows": 1}
+
+    def fake_reset(**kwargs):
+        calls.append("reset")
+        return {"mode": "file_delete"}
+
+    def fake_day(**kwargs):
+        calls.append("day")
+        return {"ok": True, "trade_date": kwargs.get("trade_date")}
+
+    monkeypatch.setattr(pd_mod, "sync_quotes", fake_sync)
+    monkeypatch.setattr(pd_mod, "reset_ledger", fake_reset)
+    monkeypatch.setattr(pd_mod, "run_paper_day", fake_day)
+
+    out = pd_mod.open_new_book(yes=True, cfg=cfg, skip_sync=True)
+    assert out["ok"] is True
+    assert calls == ["reset", "day"]
+    assert out["sync"]["skipped"] is True
+
+
 def test_open_book_refuses_reset_when_sync_empty(tmp_path: Path, monkeypatch):
     from app.jobs import paper_day as pd_mod
 

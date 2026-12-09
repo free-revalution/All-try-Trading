@@ -39,21 +39,20 @@ python -m app.main snapshot
 
 旧账本若停在 2020 研究日，与今日宇宙不连续，必须重置。仅当用户明确说「确认重置并开新书」：
 
+Grok Bot 云电脑出站隧道常把 `baostock.com` 解析到 `198.18.x.x`，且 **TCP 10030** 往往不可达。默认做法：在本机 `sync-quotes` 后把 `data/market/baostock/bars.parquet` 推进 git，云端用缓存开书：
+
 ```bash
 cd /home/box/projects/All-try-Trading
 export LIVE_TRADING=false
 source .venv/bin/activate
 export PYTHONPATH=src
-# Important: clear proxies; Clash/TUN 198.18.x.x breaks Baostock
-unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
-export NO_PROXY=baostock.com,.baostock.com,www.baostock.com
-export BAOSTOCK_SOCKET_TIMEOUT=30
-# Optional smoke: export BAOSTOCK_MAX_INSTRUMENTS=30
-python -m app.main open-book --yes
+# Prefer seeded cache (no live Baostock TCP):
+python -m app.main open-book --yes --skip-sync
 python -m app.main snapshot
 ```
 
-`open-book` **先 sync 成功再删账本**。若 Baostock 卡住（CPU 100%、连到 `198.18.0.1`）：杀进程、**不要**假定账本已更新；可从 git 恢复 `data/ledger/paper.sqlite3`，修网络后再开书。
+若本机网络可达 Baostock，也可不带 `--skip-sync`（会先 sync 再删账本）。  
+`paper-day` 在云电脑上同样建议：`python -m app.main paper-day --skip-sync`（先由本机更新并推送 bars）。
 
 ## Routine 建议文案
 

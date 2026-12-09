@@ -222,6 +222,7 @@ def cmd_open_book(args: argparse.Namespace) -> int:
             trade_date=args.date,
             days_back=args.days,
             lookback=args.lookback,
+            skip_sync=args.skip_sync,
         )
     except ValueError as exc:
         print(exc)
@@ -329,6 +330,11 @@ def build_parser() -> argparse.ArgumentParser:
     ob.add_argument("--date", type=str, default=None, help="YYYY-MM-DD first session")
     ob.add_argument("--days", type=int, default=60)
     ob.add_argument("--lookback", type=int, default=20)
+    ob.add_argument(
+        "--skip-sync",
+        action="store_true",
+        help="use existing data/market/baostock cache (for hosts that cannot reach Baostock TCP)",
+    )
     ob.set_defaults(func=cmd_open_book)
 
     return p

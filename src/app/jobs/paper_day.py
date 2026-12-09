@@ -105,34 +105,56 @@ def open_new_book(
     trade_date: str | None = None,
     days_back: int = 60,
     lookback: int = 20,
+    skip_sync: bool = False,
     sync_kwargs: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Sync Baostock first, then reset ledger, then run the first paper day.
+    """Sync Baostock first (unless skip_sync), then reset ledger, then first paper day.
 
     Requires yes=True. Sync must succeed before the old ledger is deleted, so a
     hung Baostock pull cannot leave the account with neither cache nor book.
+
+    Use skip_sync=True when bars were seeded from another machine (Grok Bot
+    egress often cannot open Baostock TCP :10030).
     """
     if not yes:
         raise ValueError("refusing to open a new book without --yes")
 
     cfg = cfg or load_app_config()
-    print("open-book: syncing Baostock before any ledger reset...", flush=True)
-    sync_info = sync_quotes(
-        cfg=cfg,
-        days_back=days_back,
-        end_date=trade_date,
-        **(sync_kwargs or {}),
-    )
-    latest = sync_info.get("latest_trade_date")
-    if not latest:
-        raise RuntimeError(
-            "Baostock sync produced no trade_date; refusing to reset ledger. "
-            "Fix network/proxy to baostock.com and retry."
+    sync_info: dict[str, Any] | None = None
+    cache_dir = default_cache_dir(cfg)
+
+    if skip_sync:
+        latest = trade_date or latest_trade_date_in_cache(cache_dir)
+        if not latest:
+            raise RuntimeError(
+                "skip_sync set but no bars in cache; seed data/market/baostock first"
+            )
+        print(f"open-book: skip_sync using cached latest={latest}", flush=True)
+        sync_info = {
+            "ok": True,
+            "skipped": True,
+            "latest_trade_date": latest,
+            "cache_dir": str(cache_dir),
+        }
+    else:
+        print("open-book: syncing Baostock before any ledger reset...", flush=True)
+        sync_info = sync_quotes(
+            cfg=cfg,
+            days_back=days_back,
+            end_date=trade_date,
+            **(sync_kwargs or {}),
         )
-    if int(sync_info.get("n_new_rows") or 0) <= 0 and not latest_trade_date_in_cache(
-        default_cache_dir(cfg)
-    ):
-        raise RuntimeError("Baostock sync returned empty bars; refusing to reset ledger")
+        latest = sync_info.get("latest_trade_date")
+        if not latest:
+            raise RuntimeError(
+                "Baostock sync produced no trade_date; refusing to reset ledger. "
+                "If this host cannot reach baostock.com:10030, sync elsewhere and "
+                "re-run with --skip-sync."
+            )
+        if int(sync_info.get("n_new_rows") or 0) <= 0 and not latest_trade_date_in_cache(
+            cache_dir
+        ):
+            raise RuntimeError("Baostock sync returned empty bars; refusing to reset ledger")
 
     print(
         f"open-book: sync ok latest={latest}; resetting ledger then first daily-run...",
@@ -153,5 +175,5 @@ def open_new_book(
         "sync": sync_info,
         "reset": reset_info,
         "first_day": day,
-        "note": "Synced first, then reset; new paper book on Baostock latest session",
+        "note": "Synced (or used seed cache), then reset; new paper book opened",
     }

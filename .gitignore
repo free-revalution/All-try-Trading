@@ -31,6 +31,13 @@ mlruns/
 data/qlib/
 data/meta/
 data/market/
+# Keep a seeded Baostock cache trackable for Grok Bot (egress often blocks :10030)
+!data/market/
+data/market/**
+!data/market/baostock/
+data/market/baostock/**
+!data/market/baostock/bars.parquet
+!data/market/baostock/universe.txt
 data/rdagent/
 # Keep Cloud Agent seed files trackable (negation after dir globs)
 data/models/*
