@@ -77,6 +77,59 @@ def test_daily_run_from_baostock_cache(tmp_path: Path):
     assert Path(cfg["paths"]["ledger_db"]).exists()
 
 
+def test_open_book_syncs_before_reset(tmp_path: Path, monkeypatch):
+    from app.jobs import paper_day as pd_mod
+
+    cfg = _cfg(tmp_path, tmp_path / "baostock")
+    calls: list[str] = []
+
+    def fake_sync(**kwargs):
+        calls.append("sync")
+        return {"ok": True, "latest_trade_date": "2024-06-04", "n_new_rows": 10}
+
+    def fake_reset(**kwargs):
+        calls.append("reset")
+        return {"mode": "file_delete"}
+
+    def fake_day(**kwargs):
+        calls.append("day")
+        assert kwargs.get("skip_sync") is True
+        return {"ok": True, "trade_date": "2024-06-04"}
+
+    monkeypatch.setattr(pd_mod, "sync_quotes", fake_sync)
+    monkeypatch.setattr(pd_mod, "reset_ledger", fake_reset)
+    monkeypatch.setattr(pd_mod, "run_paper_day", fake_day)
+    monkeypatch.setattr(pd_mod, "latest_trade_date_in_cache", lambda *_a, **_k: "2024-06-04")
+
+    out = pd_mod.open_new_book(yes=True, cfg=cfg)
+    assert out["ok"] is True
+    assert calls == ["sync", "reset", "day"]
+
+
+def test_open_book_refuses_reset_when_sync_empty(tmp_path: Path, monkeypatch):
+    from app.jobs import paper_day as pd_mod
+
+    cfg = _cfg(tmp_path, tmp_path / "baostock")
+    monkeypatch.setattr(
+        pd_mod,
+        "sync_quotes",
+        lambda **kwargs: {"ok": True, "latest_trade_date": None, "n_new_rows": 0},
+    )
+    reset_called = {"n": 0}
+
+    def fake_reset(**kwargs):
+        reset_called["n"] += 1
+        return {}
+
+    monkeypatch.setattr(pd_mod, "reset_ledger", fake_reset)
+    try:
+        pd_mod.open_new_book(yes=True, cfg=cfg)
+        assert False, "expected RuntimeError"
+    except RuntimeError as exc:
+        assert "refusing to reset" in str(exc)
+    assert reset_called["n"] == 0
+
+
 def test_paper_day_skip_sync_two_sessions(tmp_path: Path, monkeypatch):
     cache = tmp_path / "baostock"
     save_cached_bars(_bars_two_days(), cache)

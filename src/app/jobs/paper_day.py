@@ -107,28 +107,51 @@ def open_new_book(
     lookback: int = 20,
     sync_kwargs: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Reset ledger then run the first Baostock paper day.
+    """Sync Baostock first, then reset ledger, then run the first paper day.
 
-    Requires yes=True. Drops the 2020 research book so a current-universe
-    session can open with init_cash.
+    Requires yes=True. Sync must succeed before the old ledger is deleted, so a
+    hung Baostock pull cannot leave the account with neither cache nor book.
     """
     if not yes:
         raise ValueError("refusing to open a new book without --yes")
 
     cfg = cfg or load_app_config()
+    print("open-book: syncing Baostock before any ledger reset...", flush=True)
+    sync_info = sync_quotes(
+        cfg=cfg,
+        days_back=days_back,
+        end_date=trade_date,
+        **(sync_kwargs or {}),
+    )
+    latest = sync_info.get("latest_trade_date")
+    if not latest:
+        raise RuntimeError(
+            "Baostock sync produced no trade_date; refusing to reset ledger. "
+            "Fix network/proxy to baostock.com and retry."
+        )
+    if int(sync_info.get("n_new_rows") or 0) <= 0 and not latest_trade_date_in_cache(
+        default_cache_dir(cfg)
+    ):
+        raise RuntimeError("Baostock sync returned empty bars; refusing to reset ledger")
+
+    print(
+        f"open-book: sync ok latest={latest}; resetting ledger then first daily-run...",
+        flush=True,
+    )
     reset_info = reset_ledger(yes=True)
     day = run_paper_day(
-        trade_date=trade_date,
+        trade_date=trade_date or str(latest),
         cfg=cfg,
         days_back=days_back,
         lookback=lookback,
-        skip_sync=False,
+        skip_sync=True,
         smoke=False,
         sync_kwargs=sync_kwargs,
     )
     return {
         "ok": True,
+        "sync": sync_info,
         "reset": reset_info,
         "first_day": day,
-        "note": "New paper book opened from init_cash on Baostock latest session",
+        "note": "Synced first, then reset; new paper book on Baostock latest session",
     }

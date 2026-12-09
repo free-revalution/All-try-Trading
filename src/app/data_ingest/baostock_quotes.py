@@ -6,6 +6,8 @@ No API token required for the public SDK.
 
 from __future__ import annotations
 
+import os
+import socket
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -26,6 +28,42 @@ BARS_COLUMNS = (
     "amount",
     "tradestatus",
 )
+
+_PROXY_ENV_KEYS = (
+    "http_proxy",
+    "https_proxy",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "all_proxy",
+)
+
+
+def prepare_baostock_network(*, timeout_sec: float | None = None) -> dict[str, Any]:
+    """Drop process proxies and set a socket timeout before talking to Baostock.
+
+    Clash/TUN often maps hosts to 198.18.0.0/16. Leaving HTTP(S)_PROXY set (or a
+    broken TUN rule) makes the Baostock client spin in CLOSE-WAIT with no output.
+    """
+    cleared = [k for k in _PROXY_ENV_KEYS if os.environ.pop(k, None) is not None]
+    extra = "baostock.com,.baostock.com,www.baostock.com"
+    existing = os.environ.get("NO_PROXY") or os.environ.get("no_proxy") or ""
+    merged = ",".join(x for x in [existing.strip(","), extra] if x)
+    os.environ["NO_PROXY"] = merged
+    os.environ["no_proxy"] = merged
+    if timeout_sec is None:
+        timeout_sec = float(os.environ.get("BAOSTOCK_SOCKET_TIMEOUT", "30"))
+    socket.setdefaulttimeout(float(timeout_sec))
+    info = {
+        "cleared_proxy_env": cleared,
+        "socket_timeout": float(timeout_sec),
+        "no_proxy": merged,
+    }
+    print(
+        f"baostock network: timeout={timeout_sec}s cleared_proxy={cleared or '[]'}",
+        flush=True,
+    )
+    return info
 
 
 def to_baostock_code(instrument: str) -> str:
@@ -146,7 +184,9 @@ def fetch_hs300_instruments(
     query_fn: Callable[..., Any] | None = None,
 ) -> list[str]:
     """Return Qlib-style codes for CSI300 (沪深300)."""
-    if login_fn is None or logout_fn is None or query_fn is None:
+    using_real_sdk = login_fn is None or logout_fn is None or query_fn is None
+    if using_real_sdk:
+        prepare_baostock_network()
         import baostock as bs
 
         login_fn = login_fn or bs.login
@@ -157,7 +197,14 @@ def fetch_hs300_instruments(
     logout = logout_fn
     query = query_fn
 
-    lg = login()
+    print("baostock: login for hs300 universe...", flush=True)
+    try:
+        lg = login()
+    except (TimeoutError, OSError, socket.timeout) as exc:
+        raise RuntimeError(
+            "baostock login timed out/failed. If you see 198.18.x.x, disable proxy/TUN "
+            "for baostock.com or unset HTTP(S)_PROXY and retry."
+        ) from exc
     if getattr(lg, "error_code", "0") not in {"0", 0, None}:
         raise RuntimeError(f"baostock login failed: {getattr(lg, 'error_msg', lg)}")
     try:
@@ -177,6 +224,7 @@ def fetch_hs300_instruments(
             else:
                 code = row[1] if len(row) > 1 else row[0]
             codes.append(from_baostock_code(str(code)))
+        print(f"baostock: hs300 instruments={len(codes)}", flush=True)
         return sorted(set(codes))
     finally:
         logout()
@@ -219,7 +267,9 @@ def fetch_bars_for_instruments(
     query_fn: Callable[..., Any] | None = None,
 ) -> pd.DataFrame:
     """Pull unadjusted daily bars for instruments (Qlib-style codes)."""
-    if login_fn is None or logout_fn is None or query_fn is None:
+    using_real_sdk = login_fn is None or logout_fn is None or query_fn is None
+    if using_real_sdk:
+        prepare_baostock_network()
         import baostock as bs
 
         login_fn = login_fn or bs.login
@@ -231,17 +281,37 @@ def fetch_bars_for_instruments(
     query = query_fn
     fields = "date,code,open,high,low,close,preclose,volume,amount,tradestatus"
 
-    lg = login()
+    print(
+        f"baostock: login for bars n={len(instruments)} {start_date}→{end_date}",
+        flush=True,
+    )
+    try:
+        lg = login()
+    except (TimeoutError, OSError, socket.timeout) as exc:
+        raise RuntimeError(
+            "baostock login timed out/failed while fetching bars. "
+            "Check proxy/TUN (198.18.x.x) and allow DIRECT to baostock.com."
+        ) from exc
     if getattr(lg, "error_code", "0") not in {"0", 0, None}:
         raise RuntimeError(f"baostock login failed: {getattr(lg, 'error_msg', lg)}")
 
     rows: list[dict[str, Any]] = []
+    n = len(instruments)
     try:
-        for inst in instruments:
+        for i, inst in enumerate(instruments, 1):
+            if i == 1 or i % 10 == 0 or i == n:
+                print(f"baostock bars {i}/{n} {inst}", flush=True)
             bs_code = to_baostock_code(inst)
-            for item in _query_one_history(
-                bs_code, fields, start_date, end_date, query_fn=query
-            ):
+            try:
+                items = _query_one_history(
+                    bs_code, fields, start_date, end_date, query_fn=query
+                )
+            except (TimeoutError, OSError, socket.timeout) as exc:
+                raise RuntimeError(
+                    f"baostock timeout on {inst} ({i}/{n}). "
+                    "Peer may be 198.18.x.x via proxy/TUN; use DIRECT for baostock.com."
+                ) from exc
+            for item in items:
                 try:
                     close = float(item.get("close") or "nan")
                 except ValueError:
@@ -315,6 +385,10 @@ def sync_baostock_daily(
             else:
                 raise
     instruments = sorted(set(list(instruments) + [str(x).upper() for x in etf_wl]))
+    max_n = os.environ.get("BAOSTOCK_MAX_INSTRUMENTS", "").strip()
+    if max_n.isdigit() and int(max_n) > 0:
+        instruments = instruments[: int(max_n)]
+        print(f"baostock: BAOSTOCK_MAX_INSTRUMENTS={max_n} → n={len(instruments)}", flush=True)
     universe_path(cache_dir).write_text("\n".join(instruments) + "\n", encoding="utf-8")
 
     new_bars = fetch_bars_for_instruments(

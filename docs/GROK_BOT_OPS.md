@@ -44,9 +44,16 @@ cd /home/box/projects/All-try-Trading
 export LIVE_TRADING=false
 source .venv/bin/activate
 export PYTHONPATH=src
+# Important: clear proxies; Clash/TUN 198.18.x.x breaks Baostock
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
+export NO_PROXY=baostock.com,.baostock.com,www.baostock.com
+export BAOSTOCK_SOCKET_TIMEOUT=30
+# Optional smoke: export BAOSTOCK_MAX_INSTRUMENTS=30
 python -m app.main open-book --yes
 python -m app.main snapshot
 ```
+
+`open-book` **先 sync 成功再删账本**。若 Baostock 卡住（CPU 100%、连到 `198.18.0.1`）：杀进程、**不要**假定账本已更新；可从 git 恢复 `data/ledger/paper.sqlite3`，修网络后再开书。
 
 ## Routine 建议文案
 
