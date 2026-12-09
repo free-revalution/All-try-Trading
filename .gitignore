@@ -30,6 +30,7 @@ mlruns/
 # Qlib / data / artifacts (large or generated)
 data/qlib/
 data/meta/
+data/market/
 data/rdagent/
 # Keep Cloud Agent seed files trackable (negation after dir globs)
 data/models/*
@@ -58,6 +59,7 @@ vendor/
 cloud-seed.tar.gz
 cloud-seed*.tar.gz
 .cloud-smoke-ok
+.grok-bot-smoke-ok
 
 # Agent SDK
 paper-trading-bot/node_modules/

@@ -31,7 +31,7 @@ echo "== python: $PYTHON_BIN ($("$PYTHON_BIN" -V 2>&1))"
 imports_ok() {
   "$PYTHON_BIN" - <<'PY'
 import importlib
-for m in ("pandas", "yaml", "pyarrow", "numpy"):
+for m in ("pandas", "yaml", "pyarrow", "numpy", "baostock"):
     importlib.import_module(m)
 print("imports_ok")
 PY
@@ -78,8 +78,11 @@ cat <<EOF
 
 Ready on this Grok Bot computer.
 Ask in chat: 看交易日、现金、净值和持仓只数
+Ops card: docs/GROK_BOT_OPS.md
 CLI:
   LIVE_TRADING=false PYTHONPATH=src${DEPS:+:$DEPS} $PYTHON_BIN -m app.main status
   LIVE_TRADING=false PYTHONPATH=src${DEPS:+:$DEPS} $PYTHON_BIN -m app.main snapshot
-Writes (daily-run / set cash / reset) only after an explicit confirmation.
+  # After user confirms reset: open-book --yes
+  # After user confirms daily ring: paper-day  (prefer after 18:30)
+Writes (paper-day / open-book / daily-run / set cash / reset) only after an explicit confirmation.
 EOF

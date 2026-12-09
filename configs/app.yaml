@@ -10,6 +10,7 @@ paths:
   ledger_db: data/ledger/paper.sqlite3
   artifacts_dir: artifacts
   models_dir: data/models
+  market_cache_dir: data/market/baostock
 
 paper:
   init_cash: 1000000.0
@@ -32,8 +33,10 @@ research:
   workflow_config: configs/qlib/workflow_lightgbm_alpha158.yaml
   run_mode: infer            # infer | retrain_weekly
   retrain_weekday: 6
+  mvp_score_lookback: 20     # Baostock momentum MVP until LightGBM window is refreshed
 
 data_source:
-  primary: community_pack    # community_pack | tushare | baostock
+  primary: baostock          # baostock | community_pack | tushare
+  # Baostock day bars ~17:30 CST; paper-day schedule defaults to 18:30.
   # Reviewed 2026-12-07: chenditc/investment_data is Apache-2.0
   community_pack_url: https://github.com/chenditc/investment_data/releases/latest/download/qlib_bin.tar.gz

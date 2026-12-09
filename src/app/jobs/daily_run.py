@@ -124,9 +124,11 @@ def _load_quotes(
     provider: Path,
     market: str,
     smoke: bool,
+    cfg: dict[str, Any] | None = None,
 ) -> tuple[str, dict[str, dict[str, Any]], str]:
     """Returns (trade_date, quotes, source_tag)."""
     fixture = REPO_ROOT / "tests" / "fixtures" / "tiny_quotes.csv"
+    primary = str((cfg or {}).get("data_source", {}).get("primary") or "community_pack")
 
     if smoke:
         df = pd.read_csv(fixture)
@@ -134,6 +136,34 @@ def _load_quotes(
         if trade_date not in dates:
             trade_date = dates[0]
         return trade_date, _quotes_from_fixture(fixture, trade_date), "fixture"
+
+    def _try_baostock(td: str) -> tuple[str, dict[str, dict[str, Any]], str] | None:
+        try:
+            from app.data_ingest.baostock_quotes import (
+                default_cache_dir,
+                latest_trade_date_in_cache,
+                quotes_from_baostock_cache,
+            )
+
+            cache_dir = default_cache_dir(cfg)
+            q = quotes_from_baostock_cache(cache_dir, td)
+            if not q:
+                latest = latest_trade_date_in_cache(cache_dir)
+                if latest and latest != td:
+                    print(f"baostock cache miss for {td}; trying latest={latest}")
+                    q = quotes_from_baostock_cache(cache_dir, latest)
+                    td = latest
+            if q:
+                return td, q, "baostock"
+        except Exception as exc:
+            print(f"baostock quotes unavailable ({exc}); falling back")
+        return None
+
+    # Prefer configured primary when baostock
+    if primary == "baostock":
+        hit = _try_baostock(trade_date)
+        if hit:
+            return hit
 
     # Prefer Qlib provider
     try:
@@ -144,6 +174,11 @@ def _load_quotes(
             return trade_date, q, "qlib"
     except Exception as exc:
         print(f"qlib quotes unavailable ({exc}); falling back")
+
+    if primary != "baostock":
+        hit = _try_baostock(trade_date)
+        if hit:
+            return hit
 
     if fixture.exists():
         df = pd.read_csv(fixture)
@@ -195,7 +230,11 @@ def run_daily(
 
     instruments_meta = _load_meta_map(meta_dir)
     trade_date, quotes, quote_src = _load_quotes(
-        trade_date=trade_date, provider=provider, market=market, smoke=smoke
+        trade_date=trade_date,
+        provider=provider,
+        market=market,
+        smoke=smoke,
+        cfg=cfg,
     )
     _ensure_meta_for_quotes(instruments_meta, quotes)
 
@@ -256,7 +295,11 @@ def run_daily(
             save_pred_latest(pred, pred_path)
 
     prices = {k: float(v["close"]) for k, v in quotes.items() if v.get("close") == v.get("close")}
-    topk = min(50, max(1, len(prices))) if quote_src == "qlib" else min(5, max(1, len(prices)))
+    topk = (
+        min(50, max(1, len(prices)))
+        if quote_src in {"qlib", "baostock"}
+        else min(5, max(1, len(prices)))
+    )
     strategy = TopkDropout(topk=topk, n_drop=max(1, topk // 10), lot_size=100)
     intents = strategy.generate(pred, broker.positions, broker.cash_available, prices=prices)
 

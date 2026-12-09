@@ -4,3 +4,5 @@ pyyaml>=6.0
 pyarrow>=14.0,<19
 # Cloud Agent / brief charts (Agg backend)
 matplotlib>=3.7,<3.10
+# Rolling paper day bars (free SDK, no token)
+baostock>=0.8.8,<1

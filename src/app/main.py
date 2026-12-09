@@ -174,6 +174,62 @@ def cmd_render_brief(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sync_quotes(args: argparse.Namespace) -> int:
+    import json
+
+    from app.jobs.paper_day import sync_quotes
+
+    info = sync_quotes(days_back=args.days, end_date=args.end)
+    print(json.dumps(info, ensure_ascii=False, indent=2))
+    return 0 if info.get("ok") else 1
+
+
+def cmd_score_mvp(args: argparse.Namespace) -> int:
+    import json
+
+    from app.research.mvp_scores import write_mvp_pred
+
+    info = write_mvp_pred(trade_date=args.date, lookback=args.lookback)
+    print(json.dumps(info, ensure_ascii=False, indent=2))
+    return 0 if info.get("ok") else 1
+
+
+def cmd_paper_day(args: argparse.Namespace) -> int:
+    import json
+
+    from app.jobs.paper_day import run_paper_day
+
+    info = run_paper_day(
+        trade_date=args.date,
+        days_back=args.days,
+        lookback=args.lookback,
+        skip_sync=args.skip_sync,
+        smoke=args.smoke,
+        render_brief=args.brief,
+    )
+    print(json.dumps(info, ensure_ascii=False, indent=2, default=str))
+    return 0 if info.get("ok") else 1
+
+
+def cmd_open_book(args: argparse.Namespace) -> int:
+    import json
+
+    from app.jobs.paper_day import open_new_book
+
+    try:
+        info = open_new_book(
+            yes=args.yes,
+            trade_date=args.date,
+            days_back=args.days,
+            lookback=args.lookback,
+        )
+    except ValueError as exc:
+        print(exc)
+        return 2
+    print(json.dumps(info, ensure_ascii=False, indent=2, default=str))
+    return 0 if info.get("ok") else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="aspaper", description="A-share paper trading CLI")
     sub = p.add_subparsers(dest="command", required=True)
@@ -242,6 +298,38 @@ def build_parser() -> argparse.ArgumentParser:
     rb = sub.add_parser("render-brief", help="NAV/position PNG + markdown brief under artifacts/briefs")
     rb.add_argument("--out", type=str, default=None, help="output directory")
     rb.set_defaults(func=cmd_render_brief)
+
+    sq = sub.add_parser("sync-quotes", help="pull Baostock CSI300(+ETF) day bars into data/market/baostock")
+    sq.add_argument("--days", type=int, default=60, help="calendar days of history to refresh")
+    sq.add_argument("--end", type=str, default=None, help="YYYY-MM-DD end date (default today)")
+    sq.set_defaults(func=cmd_sync_quotes)
+
+    sm = sub.add_parser("score-mvp", help="write momentum MVP scores → pred_latest.parquet")
+    sm.add_argument("--date", type=str, default=None, help="YYYY-MM-DD")
+    sm.add_argument("--lookback", type=int, default=20, help="momentum lookback bars")
+    sm.set_defaults(func=cmd_score_mvp)
+
+    pd_ = sub.add_parser(
+        "paper-day",
+        help="Baostock sync → MVP score → daily-run → snapshot (rolling paper session)",
+    )
+    pd_.add_argument("--date", type=str, default=None, help="YYYY-MM-DD (default: latest in cache)")
+    pd_.add_argument("--days", type=int, default=60, help="sync lookback calendar days")
+    pd_.add_argument("--lookback", type=int, default=20, help="MVP momentum lookback")
+    pd_.add_argument("--skip-sync", action="store_true", help="reuse existing Baostock cache")
+    pd_.add_argument("--smoke", action="store_true", help="fixture smoke path (no Baostock)")
+    pd_.add_argument("--brief", action="store_true", help="also render visual brief")
+    pd_.set_defaults(func=cmd_paper_day)
+
+    ob = sub.add_parser(
+        "open-book",
+        help="reset ledger then first Baostock paper-day (requires --yes)",
+    )
+    ob.add_argument("--yes", action="store_true", help="confirm destructive ledger reset")
+    ob.add_argument("--date", type=str, default=None, help="YYYY-MM-DD first session")
+    ob.add_argument("--days", type=int, default=60)
+    ob.add_argument("--lookback", type=int, default=20)
+    ob.set_defaults(func=cmd_open_book)
 
     return p
 
